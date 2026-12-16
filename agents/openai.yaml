@@ -1,0 +1,4 @@
+interface:
+  display_name: "UI Review Skill · UI 走查"
+  short_description: "对照设计与运行全图，逐层检查属性和布局，独立复审后交付飞书走查表"
+  default_prompt: "用 $ui-review-skill 走查指定功能，对照 Figma 与真实运行页面，按八列模板整理本地结果，获得授权后更新指定飞书表格。"
