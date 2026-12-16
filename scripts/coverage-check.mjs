@@ -185,10 +185,17 @@ export async function checkCoverage(document, manifestPath) {
         if (point.validation_scope === 'service' && capture.data_source !== 'real') gap(where, '模拟或混合页面只能核对视觉表现，真实服务结论须单独采集真实数据状态');
         if (!trustedRuntime.has(runtime.source) && !(point.type === 'interaction' && runtime.source === 'interaction_observation')) gap(where, '运行依据不是可信的运行时布局或可复核显示证据；配置值和截图同宽估值不能直接视为实测');
         if (point.type !== 'interaction') {
-          if (!present(design.unit) || !present(runtime.unit) || !unitPairs.has(`${design.unit}:${runtime.unit}`)) gap(where, '两侧单位缺失或不可比较');
+          if (!present(design.unit) || !present(runtime.unit) || (!unitPairs.has(`${design.unit}:${runtime.unit}`) && !(point.type === 'alignment' && design.unit === 'px' && runtime.unit === 'csspx'))) gap(where, '两侧单位缺失或不可比较');
           if (design.value == null || runtime.value == null) gap(where, '缺少设计值或运行值');
         }
         if (!present(point.reason)) gap(where, '缺少判断依据或结论原因');
+        if (point.type === 'alignment') {
+          if (!['runtime_layout','computed_style'].includes(runtime.source) || !present(design.guide) ||
+              point.validation_scope !== 'visual' || design.unit !== 'px' || !['dp','pt','csspx'].includes(runtime.unit) ||
+              !Array.isArray(design.value) || !Array.isArray(runtime.value) || design.value.length < 2 ||
+              design.value.length !== runtime.value.length || ![...design.value, ...runtime.value].every(Number.isFinite))
+            gap(where, '对齐须使用设计基准线编号及逐个配对的实际布局值，不能使用可见图形、热区或截图估值');
+        }
         if (point.type === 'spacing' || point.type === 'icon_spacing') {
           if (!['runtime_layout', 'computed_style'].includes(runtime.source)) gap(where, '精确间距需要实际布局或计算样式；仅有画面时另记外观差异');
           if (!Number.isFinite(design.value) || !Number.isFinite(runtime.value) || !['px:dp','px:pt','px:px','csspx:csspx'].includes(design.unit+':'+runtime.unit)) gap(where, '间距需有可比较的布局数值与单位');

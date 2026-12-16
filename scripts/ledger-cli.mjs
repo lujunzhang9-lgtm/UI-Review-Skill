@@ -6,21 +6,24 @@ const help = `走查清单 CLI（本机 Node.js）
   init <新清单.json>
   confirm-inventory <清单.json> --reviewer 核对者 --scope 任务范围 --reason 人工核对说明 --design-key 设计文件标识 --design-evidence 本地设计证据 --requirements-status provided|not_provided|unavailable [--requirements-evidence 本地证据] [--requirements-reason 原因] [--user-confirmed true|false]
   add-state <清单.json> --id S1 --feature 功能 --page 页面 --state 状态 --package 包名 --data-source real|simulated|mixed|unknown
-  add-point <清单.json> --state-id S1 --id P1 --element 元素 --type spacing|icon_spacing|size|color|typography|appearance|interaction|copy|other
+  add-point <清单.json> --state-id S1 --id P1 --element 元素 --type alignment|spacing|icon_spacing|size|color|typography|appearance|interaction|copy|other
   link-capture <清单.json> --state-id S1 --manifest <采集目录/manifest.json>
   attach-evidence <清单.json> --state-id S1 --kind video|other --file 文件 --data-source real|simulated|mixed|unknown --note 说明
   confirm-state <清单.json> --state-id S1 --reason 人工核对状态的依据
-  plan-review <清单.json> --state-id S1 --design 设计.png --tree 设计树.json --first 初看.json --diff 扫描.json [--node 1:2]
-  finish-review <清单.json> --state-id S1 --reverse 反查.json --map 核对表.json
+  plan-review <清单.json> --state-id S1 --design 设计.png --tree 设计树.json --first 初看.json --diff 扫描.json [--node 1:2] [--roles 角色依据.json] [--bindings 配对来源.json]
+  finish-review <清单.json> --state-id S1 --reverse 反查.json --map 核对表.json [--layout 运行配对框.json]
   confirm-build <清单.json> --state-id S1 --build-id 实际包标识 --target-build-id 目标包标识 --evidence 本地依据 --reason 人工核对说明
   record-point <清单.json> --state-id S1 --id P1 --record <测点记录.json>
   status <清单.json> [--json]
 
 混合页面用 --data-source mixed 登记，link-capture 从采集记录读取 dataNote。每个 pass 或 issue 的 runtime.data_source 填 real、simulated 或 mixed，runtime.data_note 可补充说明。
 混合页面仅允许 visual 结论。核验真实服务请另建 real 状态，使用真实数据独立采集。
-五轮文件参数相对清单目录。先看未标注原图，初看和反查分别写 {top,body,bottom,findings:[]}，反查额外写 blind:true。
+五轮文件参数相对清单目录。先看未标注原图，初看和反查分别写 {top,body,bottom,alignment:{left,right,centerY,margins},findings:[]}，各写 reviewer 和 blind:true。初看附 focus.edges、focus.details 各自的 {reviewer,blind,observation,findings:[]}。四份观察相互隔离。
 plan-review 输出核对表 JSON；逐项填 point，有 presence 的填 matched/missing/replaced/excluded；组合测点 design.pair 按模板 pair 顺序记录，warning 另填补查 reason。
-candidate 逐条关联 point 或写明确排除 reason。按反查 findings 顺序填 reverse:[{label,point,reason}]，再 finish-review 和 status。
+按 elementPlan 核实元素、未分类节点及样本。inventory 独立列出设计和实际子元素。scenarios.scope.basis 说明操作范围，按实际补充候选。不适用的候选仅留具体 skipReason。
+用 scenario-cli.mjs --map 核对表.json 预览缺失、多出和过程提示。实际画面和原始数据先用 attach-evidence 关联，不能用单张图代替多步操作。
+alignment 按 guide.members 顺序登记。用 layer-plan-cli.mjs --design 设计树.json --layout 运行配对框.json 预览偏移和缺口。
+candidate 逐条填 classification、point、reason。issue 需问题编号，cleared 需通过依据，content 还需 contentNode、dataBasis 和 styleBasis。suspect、untested 保留缺口。按反查 findings 顺序填 reverse:[{label,classification,point,reason}]，再 finish-review 和 status。
 只能关联符合采集器格式的记录；页面、状态、包名、数据来源及截图哈希须匹配，记录真实性仍需核验。
 截图不等于检查通过，版本对应关系默认未知；confirm-build 仅记录人工确认，不能自动证明依据真实。已有检查结论的状态请另建复验状态。
 confirm-inventory 仅记录人工核对；证据须在清单所在 evidence 目录中。需求 unavailable 会保留缺口；not_provided 须由用户明确确认并提供本地证据。
@@ -40,7 +43,7 @@ try {
     opts[key] = rest.shift();
   }
   const allowed = {
-    'plan-review': ['state-id','design','tree','first','diff','node'], 'finish-review': ['state-id','reverse','map'],
+    'plan-review': ['state-id','design','tree','first','diff','node','bindings','roles'], 'finish-review': ['state-id','reverse','map','layout'],
     init: [], 'confirm-inventory': ['reviewer','scope','reason','design-key','design-evidence','requirements-status','requirements-evidence','requirements-reason','user-confirmed'], 'add-state': ['id', 'feature', 'page', 'state', 'package', 'data-source'],
     'add-point': ['state-id', 'id', 'element', 'type'], 'link-capture': ['state-id', 'manifest'], 'attach-evidence': ['state-id', 'kind', 'file', 'data-source', 'note'],
     'confirm-state': ['state-id', 'reason'], 'confirm-build': ['state-id', 'build-id', 'target-build-id', 'evidence', 'reason'], 'record-point': ['state-id', 'id', 'record'], status: ['json']

@@ -1,8 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { open, readFile, lstat, realpath, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { checkCoverage } from './coverage-check.mjs';
-import { reviewTemplate, reviewGaps } from './review.mjs';
+import { readPng, checkCoverage } from './coverage-check.mjs';
+import { scenarioTemplate, scenarioGaps, sceneLayers } from './scenarios.mjs';
+import { parseAndroid } from './android-observations.mjs';
+import { suggestPairs, locateContent } from './content-review.mjs';
+import { reviewTemplate, reviewGaps, classificationSummary } from './review.mjs';
 
 const digest = b => createHash('sha256').update(b).digest('hex');
 const text = (value, label) => {
@@ -15,7 +18,7 @@ const narrative = (value, label) => {
 };
 const id = (v, label) => { v = text(v, label); if (!/^[\w.-]{1,100}$/.test(v)) throw new Error(`${label} 只能包含字母、数字、下划线、点和短横线`); return v; };
 const dataSources = ['real', 'simulated', 'mixed', 'unknown'];
-const pointTypes = ['spacing', 'icon_spacing', 'size', 'color', 'typography', 'appearance', 'interaction', 'copy', 'other'];
+const pointTypes = ['alignment', 'spacing', 'icon_spacing', 'size', 'color', 'typography', 'appearance', 'interaction', 'copy', 'other'];
 const format = () => ({ schema_version: 1, description: '逐项登记页面状态和测点；采集不等于验收。', states: [] });
 
 async function regularFile(path) {
@@ -281,6 +284,34 @@ async function loadPlan(root, state) {
   }
   const inputs = await reviewInputs(root, review.sources);
   const template = reviewTemplate(inputs, review.node, review.sources.design.evidence_sha256, cap.screenshot_sha256);
+  const manifest=await regularFile(cap.collector_manifest);
+  if (digest(manifest)!==cap.manifest_sha256) throw new Error('原始采集记录已变更。');
+  const step=JSON.parse(manifest).steps?.hierarchy;
+  template.pairing={status:'manual',reason:'未取得同次有效运行树，逐项人工核实。'};
+  if(step?.status==='ok') {
+    if(!step.file||basename(step.file)!==step.file)throw Error('运行树证据路径无效。');
+    const path=join(dirname(cap.collector_manifest),step.file);
+    const info=await lstat(path);
+    if(!info.isFile()||info.size>16*1024*1024)throw Error('需要有效的本轮 Android 布局原件。');
+    const xml=await regularFile(path);
+    if (digest(xml)!==step.sha256)throw Error('采集布局已改变，不可使用其他状态的控件。');
+    let nodes;
+    try { nodes=parseAndroid(xml.toString('utf8')); }
+    catch { template.pairing.reason='无法解析本次运行树，请手动核实每项运行证据。'; }
+    if(nodes) {
+      const {elementPlan: _plan,...pairing}=suggestPairs(inputs.tree,nodes,review.node,inputs.bindings,inputs.roles);
+      template.pairing={status:'suggested',...pairing};
+      const picture=await regularFile(resolve(root,cap.screenshot));
+      if(picture.length<24||digest(picture)!==cap.screenshot_sha256)throw Error('无效的采集原图。');
+      template.contentHints=locateContent(inputs.diff,pairing,nodes,picture.readUInt32BE(16),picture.readUInt32BE(20));
+      for(const item of pairing.unresolved) {
+        if(item.reason==='unpaired') continue;
+        const task=template.checks.find(t=>t.node===item.node&&t.type==='appearance');
+        if(task)task.matchBasis='';
+      }
+    }
+  }
+  if(inputs.bindings!==undefined && template.pairing.status!=='suggested') throw Error('指定了配对来源，但无法读取同次运行树。');
   return { template, first: inputs.first };
 }
 
@@ -289,14 +320,116 @@ export async function planReview(path, input) {
     const state = findState(doc, id(input.state_id, '状态编号'));
     const sources = {};
     for (const key of ['first','design','tree','diff']) sources[key] = await inventoryEvidence(root, input[key]);
+    if(input.bindings!==undefined)sources.bindings=await inventoryEvidence(root,input.bindings);
+    if(input.roles!==undefined)sources.roles=await inventoryEvidence(root,input.roles);
     const plan = { run_id: state.capture.run_id, node: input.node, sources };
     if (state.review) {
       const { run_id, node, sources: existing } = state.review;
       if (JSON.stringify({ run_id, node, sources: existing }) !== JSON.stringify(plan)) throw new Error('已有首轮记录，不能覆盖；更换原图或基准请另建复验状态。');
     } else state.review = plan;
     const { template } = await loadPlan(root, state);
-    return template;
+    const extra = scenarioTemplate(sceneLayers(template));
+    extra.inventory.run_id = state.capture.run_id;
+    extra.inventory.state_id = state.id;
+    return {...template,...extra};
   });
+}
+
+// Require registered, distinct frames or ordered positions in a recording.
+// Identity, job progress and design intent remain human checks.
+async function scenarioProofs(root, state, evidence, files) {
+  const cap = state.capture;
+  const registered = new Map((state.additional_evidence || []).map(a=>[a.file,a]));
+  registered.set(cap.screenshot,{file:cap.screenshot,kind:'other',sha256:cap.screenshot_sha256,data_source:cap.data_source});
+  const forbidden = new Set([cap.manifest_sha256,cap.build_evidence_sha256,
+    ...[...Object.values(files),...Object.values(state.review.sources)].map(f=>f.evidence_sha256)]);
+  const saved = new Map();
+  async function verify(file, isFrame) {
+    if (saved.has(file)) {
+      if (saved.get(file).isFrame !== isFrame) throw new Error('原始数值证据不能与画面共用文件');
+      return saved.get(file);
+    }
+    const a = registered.get(file);
+    if (!a || a.data_source!==cap.data_source) throw new Error('场景材料须先用 attach-evidence 关联同一状态和数据来源：'+file);
+    const proof = await inventoryEvidence(root,file);
+    const hash = proof.evidence_sha256;
+    if (hash!==a.sha256 || forbidden.has(hash) || (!isFrame && hash===cap.screenshot_sha256))
+      throw new Error('操作证据已变更或复用了非运行材料：'+file);
+    const bytes = await regularFile(resolve(root,proof.evidence));
+    if (digest(bytes)!==hash) throw new Error('验证期间场景材料发生变化');
+    const video = a.kind==='video';
+    const isMP4 = bytes.length>=24 && bytes.toString('ascii',4,8)==='ftyp';
+    const isPNG = bytes.length>=24 && bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')) && bytes.toString('ascii',12,16)==='IHDR';
+    if (isFrame) {
+      if (video ? !isMP4 : !isPNG) throw new Error('须关联实际 PNG 关键帧或 MP4/MOV 录屏：'+file);
+      if (!video) readPng(resolve(root,proof.evidence));
+    } else {
+      if (video || isPNG || isMP4 || a.kind!=='other') throw new Error('布局和任务进度须另附真实数据证据');
+      if (/\.json$/i.test(file) || /^\s*(?:\{|\[)/.test(bytes.subarray(0,128).toString())) {
+        const data = JSON.parse(bytes);
+        if (!data || typeof data!=='object' || !Object.keys(data).length ||
+            (data.run_id!==undefined && data.run_id!==cap.run_id) ||
+            (data.state_id!==undefined && data.state_id!==state.id) ||
+            (data.build_id!==undefined && data.build_id!==cap.build_id))
+          throw new Error('场景原始记录为空或与当前状态、构建、采集不符');
+      }
+    }
+    const item = {...proof,video,isFrame};
+    saved.set(file,item);
+    return item;
+  }
+  for (const segment of evidence) {
+    await verify(segment.source,false);
+    const pictures = new Set();
+    for (const row of segment.frames) {
+      const proof = await verify(row.file,true);
+      const frame = proof.evidence_sha256+(proof.video ? '#'+row.atMs : '');
+      if (pictures.has(frame)) throw new Error('同一画面不能代替多个操作阶段，请补采关键帧或标记录屏时间');
+      pictures.add(frame);
+    }
+  }
+  return [...saved.values()];
+}
+
+// Bind both the mapping and its raw sources. The chosen resource bounds still
+// require a reviewer: the accessibility tree may expose only the touch area.
+async function checkFinal(root, state, template, first, files) {
+  const { reverse, map, layout } = await reviewInputs(root, files);
+  const errors = reviewGaps(template, first, reverse, map, state.points, {
+    layout, capture: state.capture, layoutPath: files.layout?.evidence, treePath: state.review.sources.tree.evidence
+  });
+  const proofs = [];
+  if (layout) {
+    const cap = state.capture;
+    const manifestBytes = await regularFile(cap.collector_manifest);
+    if (digest(manifestBytes) !== cap.manifest_sha256) throw new Error('原始采集记录已变更。');
+    const hierarchy = JSON.parse(manifestBytes).steps?.hierarchy;
+    const forbidden = new Set([cap.screenshot_sha256, cap.manifest_sha256, cap.build_evidence_sha256,
+      ...[...Object.values(files), ...Object.values(state.review.sources)].map(f => f.evidence_sha256)]);
+    const paths = new Set([layout.sourceEvidence]);
+    for (const b of layout.boxes) if (b.kind === 'icon_resource_frame' && b.resourceEvidence) paths.add(b.resourceEvidence);
+    for (const path of paths) {
+      const proof = await inventoryEvidence(root, path);
+      if (forbidden.has(proof.evidence_sha256)) throw new Error('须引用真实运行布局，不能复用截图、设计树、配对文件或其他走查材料。');
+      const raw = await regularFile(resolve(root, proof.evidence));
+      if (digest(raw) !== proof.evidence_sha256) throw new Error('检查期间原始布局已改变。');
+      const linked = hierarchy?.status === 'ok' && hierarchy.sha256 === proof.evidence_sha256;
+      let identified = false;
+      if (/\.json$/i.test(proof.evidence) || /^\s*(?:\{|\[)/.test(raw.subarray(0,128).toString())) {
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') throw new Error('缺少有效布局数据。');
+        if ((data.run_id !== undefined && data.run_id !== cap.run_id) ||
+            (data.state_id !== undefined && data.state_id !== state.id)) throw new Error('原始布局证据来自其他采集或状态。');
+        identified = data.run_id === cap.run_id && data.state_id === state.id;
+      }
+      if (!linked && !identified) narrative(layout.bindingReason, '未自动匹配的原始布局须记录同状态核实依据 bindingReason');
+      proofs.push(proof);
+    }
+  }
+  const scenarios = scenarioGaps(map,state,sceneLayers(template));
+  errors.push(...scenarios.gaps);
+  const scenariosChecked = scenarios.gaps.length ? [] : await scenarioProofs(root,state,scenarios.evidence,files);
+  return { reverse, errors, proofs, scenariosChecked, classifications: classificationSummary(map) };
 }
 
 export async function finishReview(path, input) {
@@ -304,11 +437,13 @@ export async function finishReview(path, input) {
     const state = findState(doc, id(input.state_id, '状态编号'));
     const { template, first } = await loadPlan(root, state);
     const files = { reverse: await inventoryEvidence(root, input.reverse), map: await inventoryEvidence(root, input.map) };
-    const { reverse, map } = await reviewInputs(root, files);
-    const errors = reviewGaps(template, first, reverse, map, state.points);
+    if (input.layout !== undefined) files.layout = await inventoryEvidence(root, input.layout);
+    const { reverse, errors, proofs, scenariosChecked, classifications } = await checkFinal(root, state, template, first, files);
     if (errors.length) throw new Error('五轮对账仍有 '+errors.length+' 处缺口：'+errors.slice(0,8).join('；'));
     state.review.final = files;
-    return { reconciled: template.checks.length + reverse.findings.length, note: '核对表已登记，仍须执行 status 检查来源、版本与测点证据。' };
+    state.review.alignment_proofs = proofs;
+    state.review.scenario_proofs = scenariosChecked;
+    return { classifications, reconciled: template.checks.length + reverse.findings.length, note: '核对表已登记，仍须执行 status 检查来源、版本与测点证据。' };
   });
 }
 
@@ -320,8 +455,10 @@ export async function reviewProblems(doc, path) {
     try {
       const { template, first } = await loadPlan(root, state);
       if (!state.review.final) throw new Error('缺少独立反向复审和逐项对账，请执行 finish-review。');
-      const { reverse, map } = await reviewInputs(root, state.review.final);
-      for (const message of reviewGaps(template, first, reverse, map, state.points)) problems.push({ where, message });
+      const { errors, proofs, scenariosChecked } = await checkFinal(root, state, template, first, state.review.final);
+      if (JSON.stringify(proofs) !== JSON.stringify(state.review.alignment_proofs ?? [])) throw new Error('原始布局或图标资源框证据已改变，请重新核实。');
+      if (!errors.length && JSON.stringify(scenariosChecked)!==JSON.stringify(state.review.scenario_proofs ?? [])) throw new Error('操作过程、原始布局或任务进度证据已变化，请重新核实。');
+      for (const message of errors) problems.push({ where, message });
     } catch (error) { problems.push({ where, message: error.message }); }
   }
   return problems;

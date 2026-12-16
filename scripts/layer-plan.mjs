@@ -1,3 +1,4 @@
+import { designGuides } from './alignment.mjs';
 const containerTypes = new Set(['FRAME', 'GROUP', 'INSTANCE', 'COMPONENT', 'COMPONENT_SET', 'BOOLEAN_OPERATION']);
 const shown = node => node && node.visible !== false && (node.opacity !== 0 || node.isMask === true);
 const children = node => node.children ?? node.ch;
@@ -92,5 +93,6 @@ export function buildLayerPlan(document, nodeId) {
   for (const root of roots) if (shown(root)) visit(root, null, 0);
   if (!layers.length) throw new Error('未找到可见设计图层');
   if (layers.length === 1) warnings.push('仅单节点，无法确认内部图层及组合关系，请读取展开的设计子树。');
-  return { layers, relations, warnings };
+  const guides = designGuides(roots.filter(shown), document.coordinateSpace, warnings);
+  return { layers, relations, guides, warnings };
 }
