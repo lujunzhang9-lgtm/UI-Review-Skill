@@ -1,0 +1,518 @@
+{
+  "version": 2,
+  "description": "仅在本需求设计明确规定相应元素及状态时适用。评分人须先核实版本、状态和样本依据，按元素选择判据。条件不适用时不选，已登记项证据不足记为未测。每项只判断指定差异，正常对照不代表整页通过。盲查者不可读取本库。",
+  "sources": {
+    "historical": "沿用旧库的脱敏判据和编号，已改写适用条件。未附原图、测量结果或实测结论。",
+    "synthetic": "为检验跨场景适用性编写的示例，场景只用于说明。尚无配套真实样本，不计为历史发现或图片盲测成绩。"
+  },
+  "cases": [
+    {
+      "id": "return-alignment",
+      "expected": "issue",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求返回图标的资源框与下方内容共用起始边线，且两处边界可核实。",
+      "check": "返回图标的资源框向外偏离下方内容的起始边线。"
+    },
+    {
+      "id": "return-alignment-ok",
+      "expected": "clear",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求返回图标的资源框与下方内容共用起始边线，且两处边界可核实。",
+      "check": "资源框对齐，视觉偏差来自图形自带的透明留白或更大的点击范围。"
+    },
+    {
+      "id": "footer-arrow",
+      "expected": "issue",
+      "element": "button",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确将底部入口中的文字与箭头编为一组，并给出组内排布。",
+      "check": "箭头偏离文字，组内间距超过设计允许的范围。"
+    },
+    {
+      "id": "footer-arrow-ok",
+      "expected": "clear",
+      "element": "button",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确将底部入口中的文字与箭头编为一组，并给出组内排布。",
+      "check": "数值或文字长度不同，箭头仍跟随文字，组内间距符合设计。"
+    },
+    {
+      "id": "cover-stack",
+      "expected": "issue",
+      "element": "image",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求当前图片组在主图后露出叠层，已核实数量和展示状态。",
+      "check": "后方叠层缺失或被主图全部遮住。"
+    },
+    {
+      "id": "cover-stack-ok",
+      "expected": "clear",
+      "element": "image",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求当前图片组在主图后露出叠层，已核实数量和展示状态。",
+      "check": "主图内容不同，叠层数量、尺寸和露出关系符合设计。"
+    },
+    {
+      "id": "search-icons",
+      "expected": "issue",
+      "element": "icon",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确给出搜索或清除图标在当前主题和输入状态下的颜色与透明度。",
+      "check": "同一状态下，可见图标的颜色或透明度与对应设计不符。"
+    },
+    {
+      "id": "search-icons-ok",
+      "expected": "clear",
+      "element": "icon",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确给出搜索或清除图标在当前主题和输入状态下的颜色与透明度。",
+      "check": "关键词不同，搜索和清除图标各自的颜色与透明度符合设计。"
+    },
+    {
+      "id": "caret",
+      "expected": "issue",
+      "element": "form",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定输入光标样式，同一聚焦状态下有连续画面可核对。",
+      "check": "光标可见时，其颜色、宽高或位置与设计不符。"
+    },
+    {
+      "id": "caret-ok",
+      "expected": "clear",
+      "element": "form",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定输入光标样式，同一聚焦状态下有连续画面可核对。",
+      "check": "两帧的光标显隐不同，连续画面证实仅为闪烁相位差，光标样式符合设计。"
+    },
+    {
+      "id": "first-inset",
+      "expected": "issue",
+      "element": "tags",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定标签组的起始留白，且已确认初次进入、未滚动及阅读方向。",
+      "check": "首个标签贴边或被截断，未保留规定的起始留白。"
+    },
+    {
+      "id": "first-inset-ok",
+      "expected": "clear",
+      "element": "tags",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定标签组的起始留白，且已确认初次进入、未滚动及阅读方向。",
+      "check": "标签数量不同，首项留白及对齐仍符合设计。"
+    },
+    {
+      "id": "progress-ring",
+      "expected": "issue",
+      "element": "progress",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求当前阶段在状态文字旁显示环形进度指示，且任务和阶段已核实。",
+      "check": "状态文字已显示，指定位置的进度环缺失。"
+    },
+    {
+      "id": "progress-ring-ok",
+      "expected": "clear",
+      "element": "progress",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求当前阶段在状态文字旁显示环形进度指示，且任务和阶段已核实。",
+      "check": "已完成的量不同，进度环与状态文字均匹配各自的任务进度和设计。"
+    },
+    {
+      "id": "footer-top",
+      "expected": "issue",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定固定操作区顶边到按钮背景顶边的留白，两个边界均可核实。",
+      "check": "固定区内部的顶部留白小于设计要求。"
+    },
+    {
+      "id": "footer-top-ok",
+      "expected": "clear",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定固定操作区顶边到按钮背景顶边的留白，两个边界均可核实。",
+      "check": "末行内容或滚动位置不同，固定区内部的顶部留白符合设计。"
+    },
+    {
+      "id": "icon-frame",
+      "expected": "issue",
+      "element": "icon",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确以完整图标资源框定义相邻间距，且可取得同口径的运行边界。",
+      "check": "相邻图标资源框之间的实测距离不符合当前设计。"
+    },
+    {
+      "id": "icon-frame-ok",
+      "expected": "clear",
+      "element": "icon",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确以完整图标资源框定义相邻间距，且可取得同口径的运行边界。",
+      "check": "图形内部的透明边距不同，完整资源框之间的距离符合设计。"
+    },
+    {
+      "id": "font-weight",
+      "expected": "issue",
+      "element": "text",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定文字样式的字重，已取得同一字形样式的实际渲染属性。",
+      "check": "当前文字采用的实际字重与对应设计样式不符。"
+    },
+    {
+      "id": "font-weight-ok",
+      "expected": "clear",
+      "element": "text",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定文字样式的字重，已取得同一字形样式的实际渲染属性。",
+      "check": "字符不同导致笔画视觉深浅不同，实际字重和颜色与设计一致。"
+    },
+    {
+      "id": "title-gap",
+      "expected": "issue",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确主副标题之间的间距，标题换行后的布局框可核实。",
+      "check": "主标题布局框底边到副标题布局框顶边的间距与设计不符。"
+    },
+    {
+      "id": "title-gap-ok",
+      "expected": "clear",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确主副标题之间的间距，标题换行后的布局框可核实。",
+      "check": "主标题字符或行数不同，副标题随布局框下移，框间距仍符合设计。"
+    },
+    {
+      "id": "reader-spacing",
+      "expected": "issue",
+      "element": "button",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定同组工具栏按钮的间距，当前可见按钮组合和布局模式一致。",
+      "check": "相邻工具栏按钮之间的空隙超出设计范围。"
+    },
+    {
+      "id": "reader-spacing-ok",
+      "expected": "clear",
+      "element": "button",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确规定同组工具栏按钮的间距，当前可见按钮组合和布局模式一致。",
+      "check": "正文或页面标题不同，工具栏按钮仍按设计间距排列。"
+    },
+    {
+      "id": "footer-divider",
+      "expected": "issue",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求底栏两组信息之间显示分隔线，两组均处于可见状态。",
+      "check": "两组信息之间缺少指定的分隔线。"
+    },
+    {
+      "id": "footer-divider-ok",
+      "expected": "clear",
+      "element": "layout",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确要求底栏两组信息之间显示分隔线，两组均处于可见状态。",
+      "check": "底部信息内容不同，分隔线仍可见，位置和样式符合设计。"
+    },
+    {
+      "id": "checkbox",
+      "expected": "issue",
+      "element": "form",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确给出当前选中状态和可用状态下的选择框样式。",
+      "check": "选择框的位置、圆角、底色或勾形与对应状态不符。"
+    },
+    {
+      "id": "checkbox-ok",
+      "expected": "clear",
+      "element": "form",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确给出当前选中状态和可用状态下的选择框样式。",
+      "check": "已选总数不同，当前选择框的位置和样式符合其实际状态。"
+    },
+    {
+      "id": "tab-jump",
+      "expected": "issue",
+      "element": "tags",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确点击可见标签后的定位规则，已记录起始滚动位置、手势和切换结果。",
+      "check": "点击可见标签后，整排意外滚到末尾，偏离规定的定位结果。"
+    },
+    {
+      "id": "tab-jump-ok",
+      "expected": "clear",
+      "element": "tags",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确点击可见标签后的定位规则，已记录起始滚动位置、手势和切换结果。",
+      "check": "连续记录显示用户先手动滚至末尾，再切换标签，最终位置符合交互设计。"
+    },
+    {
+      "id": "label-overlap",
+      "expected": "issue",
+      "element": "text",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确长文本的换行或省略策略，并要求保留相邻操作空间。",
+      "check": "长标题或多语言文本遮挡或挤出相邻操作。"
+    },
+    {
+      "id": "label-overlap-ok",
+      "expected": "clear",
+      "element": "text",
+      "source": "historical",
+      "appliesWhen": "本需求设计明确长文本的换行或省略策略，并要求保留相邻操作空间。",
+      "check": "文字按设计换行或省略，相邻操作完整可见，留白符合设计。"
+    },
+    {
+      "id": "avatar-mask",
+      "expected": "issue",
+      "element": "avatar",
+      "source": "synthetic",
+      "scenario": "头像",
+      "appliesWhen": "本需求设计明确规定头像的容器形状和裁切方式，且原图已经加载。",
+      "check": "头像越出指定蒙版，或图像被非等比拉伸。"
+    },
+    {
+      "id": "avatar-mask-ok",
+      "expected": "clear",
+      "element": "avatar",
+      "source": "synthetic",
+      "scenario": "头像",
+      "appliesWhen": "本需求设计明确规定头像的容器形状和裁切方式，且原图已经加载。",
+      "check": "人物和背景不同，头像的容器、裁切比例与蒙版边界符合设计。"
+    },
+    {
+      "id": "avatar-fallback",
+      "expected": "issue",
+      "element": "avatar",
+      "source": "synthetic",
+      "scenario": "头像",
+      "appliesWhen": "本需求设计明确给出头像缺失时的占位方式，已确认无头像数据且加载结束。",
+      "check": "占位内容缺失，头像区域空白或仍显示上一条数据的图像。"
+    },
+    {
+      "id": "avatar-fallback-ok",
+      "expected": "clear",
+      "element": "avatar",
+      "source": "synthetic",
+      "scenario": "头像",
+      "appliesWhen": "本需求设计明确给出头像缺失时的占位方式，已确认无头像数据且加载结束。",
+      "check": "占位文字随用户名称变化，取字规则、容器和样式符合设计。"
+    },
+    {
+      "id": "membership-badge",
+      "expected": "issue",
+      "element": "status",
+      "source": "synthetic",
+      "scenario": "会员",
+      "appliesWhen": "本需求设计明确要求特定等级显示标识，已核实当前用户的等级、有效期和展示条件。",
+      "check": "满足条件的等级标识缺失，或显示成另一等级的样式。"
+    },
+    {
+      "id": "membership-badge-ok",
+      "expected": "clear",
+      "element": "status",
+      "source": "synthetic",
+      "scenario": "会员",
+      "appliesWhen": "本需求设计明确要求特定等级显示标识，已核实当前用户的等级、有效期和展示条件。",
+      "check": "不同等级的标识颜色或文字不同，分别符合各自的状态设计。"
+    },
+    {
+      "id": "membership-action",
+      "expected": "issue",
+      "element": "button",
+      "source": "synthetic",
+      "scenario": "会员",
+      "appliesWhen": "本需求设计明确按资格切换主操作，已核实当前会员状态及按钮对应的操作。",
+      "check": "当前状态下，按钮仍显示上一状态的操作文案或可用样式。"
+    },
+    {
+      "id": "membership-action-ok",
+      "expected": "clear",
+      "element": "button",
+      "source": "synthetic",
+      "scenario": "会员",
+      "appliesWhen": "本需求设计明确按资格切换主操作，已核实当前会员状态及按钮对应的操作。",
+      "check": "到期时间变化，按钮文案和可用样式仍符合当前资格对应的设计。"
+    },
+    {
+      "id": "product-crop",
+      "expected": "issue",
+      "element": "image",
+      "source": "synthetic",
+      "scenario": "商品",
+      "appliesWhen": "本需求设计明确商品缩略图的容器比例和填充方式，已取得对应原图。",
+      "check": "同一原图按错误比例拉伸，或按错误的填充方式裁掉应保留的区域。"
+    },
+    {
+      "id": "product-crop-ok",
+      "expected": "clear",
+      "element": "image",
+      "source": "synthetic",
+      "scenario": "商品",
+      "appliesWhen": "本需求设计明确商品缩略图的容器比例和填充方式，已取得对应原图。",
+      "check": "不同商品的主体位置不同，原图按规定的比例与填充方式展示。"
+    },
+    {
+      "id": "product-price",
+      "expected": "issue",
+      "element": "price",
+      "source": "synthetic",
+      "scenario": "商品",
+      "appliesWhen": "本需求设计明确当前币种、地区和价格状态下的金额格式及样式，已核实价格数据。",
+      "check": "金额数字正确，但货币符号缺失，或小数位与指定格式不符。"
+    },
+    {
+      "id": "product-price-ok",
+      "expected": "clear",
+      "element": "price",
+      "source": "synthetic",
+      "scenario": "商品",
+      "appliesWhen": "本需求设计明确当前币种、地区和价格状态下的金额格式及样式，已核实价格数据。",
+      "check": "金额随商品变化，数值与数据源一致，币种、精度和排版符合当前地区的设计。"
+    },
+    {
+      "id": "search-clear",
+      "expected": "issue",
+      "element": "form",
+      "source": "synthetic",
+      "scenario": "搜索",
+      "appliesWhen": "本需求设计明确规定有内容且已聚焦时显示清除入口，已核实输入值和焦点。",
+      "check": "输入框已有内容且保持焦点，清除入口缺失或被长文本遮住。"
+    },
+    {
+      "id": "search-clear-ok",
+      "expected": "clear",
+      "element": "form",
+      "source": "synthetic",
+      "scenario": "搜索",
+      "appliesWhen": "本需求设计明确规定有内容且已聚焦时显示清除入口，已核实输入值和焦点。",
+      "check": "关键词长度不同，清除入口完整可见，文字按设计在输入区内滚动或截断。"
+    },
+    {
+      "id": "search-empty",
+      "expected": "issue",
+      "element": "list",
+      "source": "synthetic",
+      "scenario": "搜索",
+      "appliesWhen": "本需求设计明确搜索无结果时的列表空态，已确认本次查询成功且返回零条。",
+      "check": "请求结束后仍显示上次结果，或未呈现指定的空态提示。"
+    },
+    {
+      "id": "search-empty-ok",
+      "expected": "clear",
+      "element": "list",
+      "source": "synthetic",
+      "scenario": "搜索",
+      "appliesWhen": "本需求设计明确搜索无结果时的列表空态，已确认本次查询成功且返回零条。",
+      "check": "关键词不同，列表已清空，提示中的关键词与本次查询一致且排版符合设计。"
+    },
+    {
+      "id": "playback-time",
+      "expected": "issue",
+      "element": "time",
+      "source": "synthetic",
+      "scenario": "播放器",
+      "appliesWhen": "本需求设计明确播放时间的显示格式和取整规则，已核实采集时刻的播放位置与总时长。",
+      "check": "已播时间对应的字段或时间格式与当前播放位置及规则不符。"
+    },
+    {
+      "id": "playback-time-ok",
+      "expected": "clear",
+      "element": "time",
+      "source": "synthetic",
+      "scenario": "播放器",
+      "appliesWhen": "本需求设计明确播放时间的显示格式和取整规则，已核实采集时刻的播放位置与总时长。",
+      "check": "播放位置随时间变化，两个时刻的已播时间与各自位置相符，格式和对齐保持正确。"
+    },
+    {
+      "id": "playback-toggle",
+      "expected": "issue",
+      "element": "button",
+      "source": "synthetic",
+      "scenario": "播放器",
+      "appliesWhen": "本需求设计明确播放和暂停时主按钮表示的操作，控件可见，实际播放状态已稳定。",
+      "check": "播放状态已经切换，主按钮仍显示上个状态的图标。"
+    },
+    {
+      "id": "playback-toggle-ok",
+      "expected": "clear",
+      "element": "button",
+      "source": "synthetic",
+      "scenario": "播放器",
+      "appliesWhen": "本需求设计明确播放和暂停时主按钮表示的操作，控件可见，实际播放状态已稳定。",
+      "check": "视频画面不同，主按钮图标与当前播放状态对应，位置和大小符合设计。"
+    },
+    {
+      "id": "form-error",
+      "expected": "issue",
+      "element": "form",
+      "source": "synthetic",
+      "scenario": "表单",
+      "appliesWhen": "本需求设计明确校验触发时机和错误提示位置，已完成触发并确认具体字段校验失败。",
+      "check": "错误提示缺失，或显示在另一个字段旁。"
+    },
+    {
+      "id": "form-error-ok",
+      "expected": "clear",
+      "element": "form",
+      "source": "synthetic",
+      "scenario": "表单",
+      "appliesWhen": "本需求设计明确校验触发时机和错误提示位置，已完成触发并确认具体字段校验失败。",
+      "check": "错误文案按失败原因变化，提示与正确字段关联，换行后未遮挡下方操作。"
+    },
+    {
+      "id": "form-counter",
+      "expected": "issue",
+      "element": "count",
+      "source": "synthetic",
+      "scenario": "表单",
+      "appliesWhen": "本需求设计明确输入计数的单位、上限和已用或剩余口径，已核实当前输入。",
+      "check": "按指定规则重算后，显示的计数或上限与实际不符。"
+    },
+    {
+      "id": "form-counter-ok",
+      "expected": "clear",
+      "element": "count",
+      "source": "synthetic",
+      "scenario": "表单",
+      "appliesWhen": "本需求设计明确输入计数的单位、上限和已用或剩余口径，已核实当前输入。",
+      "check": "不同输入导致数字变化，按规定单位重算后计数正确，显示完整。"
+    },
+    {
+      "id": "upload-progress",
+      "expected": "issue",
+      "element": "progress",
+      "source": "synthetic",
+      "scenario": "上传",
+      "appliesWhen": "本需求设计明确上传进度的呈现方式和取值规则，有同一任务的阶段及进度记录。",
+      "check": "任务仍在上传，稳定显示的进度值与该任务记录不符，或提前显示已完成。"
+    },
+    {
+      "id": "upload-progress-ok",
+      "expected": "clear",
+      "element": "progress",
+      "source": "synthetic",
+      "scenario": "上传",
+      "appliesWhen": "本需求设计明确上传进度的呈现方式和取值规则，有同一任务的阶段及进度记录。",
+      "check": "不同任务的进度值不同，各自与对应记录一致，当前阶段的指示样式符合设计。"
+    },
+    {
+      "id": "upload-retry",
+      "expected": "issue",
+      "element": "status",
+      "source": "synthetic",
+      "scenario": "上传",
+      "appliesWhen": "本需求设计明确可重试的上传失败状态应提供重试入口，已确认任务和失败类型。",
+      "check": "可重试任务失败后，入口缺失或错误地出现在另一任务行。"
+    },
+    {
+      "id": "upload-retry-ok",
+      "expected": "clear",
+      "element": "status",
+      "source": "synthetic",
+      "scenario": "上传",
+      "appliesWhen": "本需求设计明确可重试的上传失败状态应提供重试入口，已确认任务和失败类型。",
+      "check": "文件名或错误原因不同，失败提示和重试入口均归属正确的任务，状态样式符合设计。"
+    }
+  ]
+}
