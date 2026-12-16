@@ -17,6 +17,7 @@ const template = {
 
 function usage() {
   console.log('用法：node scripts/coverage-cli.mjs init <新清单.json> | check <清单.json> [--json]');
+  console.log('混合页面的 capture.data_source 填 mixed，capture.data_note 说明数据构成，逐项填写 runtime.data_source。混合数据仅用于视觉核对。');
   console.log('init 不覆盖文件；check 仅查已登记测点与五轮材料。正式交付还需 ledger-cli.mjs status 核对来源、构建和采集完整性。');
 }
 

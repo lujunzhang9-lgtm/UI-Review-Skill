@@ -3,10 +3,12 @@ import { dirname, extname, isAbsolute, resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 
 const finalResults = new Set(['pass', 'issue']);
+const knownSources = new Set(['real', 'simulated', 'mixed']);
 const allowedResults = new Set(['unreviewed', 'pass', 'issue', 'blocked', 'not_applicable']);
 const trustedRuntime = new Set(['runtime_layout', 'computed_style', 'rendered_verified']);
 const unitPairs = new Set(['px:dp', 'px:sp', 'px:pt', 'px:px', 'csspx:csspx', 'hex:hex', 'none:none']);
 const present = value => typeof value === 'string' && value.trim().length > 0;
+const validNote = value => present(value) && value.length <= 300 && !/[\x00-\x1f]/.test(value);
 
 function localFile(path, base) {
   if (!present(path) || /^\w+:\/\//.test(path)) return false;
@@ -136,6 +138,13 @@ export async function checkCoverage(document, manifestPath) {
     if (ids.has(state?.id)) gap(loc, '状态 id 重复');
     ids.add(state?.id);
     const capture = state?.capture || {};
+    if (state?.expected?.data_source && capture.data_source && capture.data_source !== state.expected.data_source) gap(loc, '采集数据来源与清单不一致');
+    if (capture.collector_manifest || state?.captures?.length || (state?.captures && capture.run_id)) {
+      const latest = Array.isArray(state.captures) && state.captures.at(-1);
+      const bound = ['collector_manifest', 'manifest_sha256', 'run_id', 'screenshot', 'screenshot_sha256', 'data_source', 'data_note'];
+      if (!latest || bound.some(key => capture[key] !== latest[key])) gap(loc, '当前采集来源与最近一次关联记录不一致');
+    }
+    if (capture.data_source === 'mixed' && !validNote(capture.data_note)) gap(loc, '混合数据须说明真实和模拟内容');
     if (!Array.isArray(state?.points) || !state.points.length) { gap(loc, '没有登记测点'); continue; }
     const pointIds = new Set();
     for (const [pointIndex, point] of state.points.entries()) {
@@ -156,7 +165,7 @@ export async function checkCoverage(document, manifestPath) {
       if (finalResults.has(point.result)) {
         for (const field of ['device', 'package', 'version', 'build_id', 'target_build_id', 'run_id', 'state_id']) if (!present(capture[field])) gap(where, `运行证据缺少 ${field}`);
         if (capture.state_id !== state.id) gap(where, '截图状态与清单状态不一致');
-        if (!['real', 'simulated'].includes(capture.data_source)) gap(where, '需标明真实或模拟数据');
+        if (!knownSources.has(capture.data_source)) gap(where, '需标明真实、模拟或混合数据，未知来源不能确认结论');
         if (capture.build_match !== 'verified') gap(where, '运行包与验收版本的对应关系未核实');
         if (capture.build_id !== capture.target_build_id) gap(where, '运行包与目标版本标识不一致');
         if (!localFile(capture.build_evidence, base)) gap(where, '缺少本地运行包版本对应关系证据');
@@ -167,7 +176,13 @@ export async function checkCoverage(document, manifestPath) {
         if (!localFile(runtime.evidence, base)) gap(where, '运行测点证据不存在或为空');
         if (runtime.run_id !== capture.run_id || runtime.state_id !== state.id) gap(where, '运行测点与截图的状态或版本不匹配');
         if (!['visual', 'service'].includes(point.validation_scope)) gap(where, '必须区分视觉验证和真实服务验证');
-        if (capture.data_source === 'simulated' && point.validation_scope === 'service') gap(where, '模拟结果不能证明真实服务通过或存在确认问题');
+        if (capture.data_source === 'mixed') {
+          if (!knownSources.has(runtime.data_source)) gap(where, '混合页面的测点须标明 runtime.data_source 为 real、simulated 或 mixed');
+          if (runtime.data_note !== undefined && !validNote(runtime.data_note)) gap(where, '测点数据说明须为 1 到 300 字的单行文本');
+        } else if (runtime.data_source && runtime.data_source !== capture.data_source) {
+          gap(where, '测点数据来源与采集记录不一致');
+        }
+        if (point.validation_scope === 'service' && capture.data_source !== 'real') gap(where, '模拟或混合页面只能核对视觉表现，真实服务结论须单独采集真实数据状态');
         if (!trustedRuntime.has(runtime.source) && !(point.type === 'interaction' && runtime.source === 'interaction_observation')) gap(where, '运行依据不是可信的运行时布局或可复核显示证据；配置值和截图同宽估值不能直接视为实测');
         if (point.type !== 'interaction') {
           if (!present(design.unit) || !present(runtime.unit) || !unitPairs.has(`${design.unit}:${runtime.unit}`)) gap(where, '两侧单位缺失或不可比较');

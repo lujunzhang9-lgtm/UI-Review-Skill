@@ -5,10 +5,10 @@ import { initLedger, addState, addPoint, linkCapture, attachEvidence, confirmSta
 const help = `走查清单 CLI（本机 Node.js）
   init <新清单.json>
   confirm-inventory <清单.json> --reviewer 核对者 --scope 任务范围 --reason 人工核对说明 --design-key 设计文件标识 --design-evidence 本地设计证据 --requirements-status provided|not_provided|unavailable [--requirements-evidence 本地证据] [--requirements-reason 原因] [--user-confirmed true|false]
-  add-state <清单.json> --id S1 --feature 功能 --page 页面 --state 状态 --package 包名 --data-source real|simulated|unknown
+  add-state <清单.json> --id S1 --feature 功能 --page 页面 --state 状态 --package 包名 --data-source real|simulated|mixed|unknown
   add-point <清单.json> --state-id S1 --id P1 --element 元素 --type spacing|icon_spacing|size|color|typography|appearance|interaction|copy|other
   link-capture <清单.json> --state-id S1 --manifest <采集目录/manifest.json>
-  attach-evidence <清单.json> --state-id S1 --kind video|other --file 文件 --data-source real|simulated|unknown --note 说明
+  attach-evidence <清单.json> --state-id S1 --kind video|other --file 文件 --data-source real|simulated|mixed|unknown --note 说明
   confirm-state <清单.json> --state-id S1 --reason 人工核对状态的依据
   plan-review <清单.json> --state-id S1 --design 设计.png --tree 设计树.json --first 初看.json --diff 扫描.json [--node 1:2]
   finish-review <清单.json> --state-id S1 --reverse 反查.json --map 核对表.json
@@ -16,6 +16,8 @@ const help = `走查清单 CLI（本机 Node.js）
   record-point <清单.json> --state-id S1 --id P1 --record <测点记录.json>
   status <清单.json> [--json]
 
+混合页面用 --data-source mixed 登记，link-capture 从采集记录读取 dataNote。每个 pass 或 issue 的 runtime.data_source 填 real、simulated 或 mixed，runtime.data_note 可补充说明。
+混合页面仅允许 visual 结论。核验真实服务请另建 real 状态，使用真实数据独立采集。
 五轮文件参数相对清单目录。先看未标注原图，初看和反查分别写 {top,body,bottom,findings:[]}，反查额外写 blind:true。
 plan-review 输出核对表 JSON；逐项填 point，有 presence 的填 matched/missing/replaced/excluded；组合测点 design.pair 按模板 pair 顺序记录，warning 另填补查 reason。
 candidate 逐条关联 point 或写明确排除 reason。按反查 findings 顺序填 reverse:[{label,point,reason}]，再 finish-review 和 status。

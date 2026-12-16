@@ -14,7 +14,7 @@ const narrative = (value, label) => {
   return value.trim();
 };
 const id = (v, label) => { v = text(v, label); if (!/^[\w.-]{1,100}$/.test(v)) throw new Error(`${label} 只能包含字母、数字、下划线、点和短横线`); return v; };
-const dataSources = ['real', 'simulated', 'unknown'];
+const dataSources = ['real', 'simulated', 'mixed', 'unknown'];
 const pointTypes = ['spacing', 'icon_spacing', 'size', 'color', 'typography', 'appearance', 'interaction', 'copy', 'other'];
 const format = () => ({ schema_version: 1, description: '逐项登记页面状态和测点；采集不等于验收。', states: [] });
 
@@ -87,10 +87,14 @@ function findState(doc, stateId) {
   if (!found) throw new Error('状态编号不存在');
   return found;
 }
-function verifyCaptureState(state, manifest) {
+function verifyCaptureState(state, manifest, capture) {
   if (manifest.page !== state.page || manifest.state !== state.name) throw new Error('采集页面或状态名称与清单不一致');
   if (manifest.package !== state.expected?.package) throw new Error('采集 App 与清单目标不一致');
-  if (manifest.dataSource !== state.expected?.data_source) throw new Error('采集数据来源与清单不一致');
+  if (manifest.dataSource !== state.expected?.data_source || (capture && capture.data_source !== manifest.dataSource)) throw new Error('采集数据来源与清单不一致');
+  if (manifest.dataSource === 'mixed') {
+    const note = text(manifest.dataNote, '混合数据说明');
+    if (capture && note !== capture.data_note) throw new Error('混合数据说明与采集记录不一致');
+  }
 }
 export async function confirmInventory(path, input) {
   const reviewer = text(input.reviewer, '核对者');
@@ -122,7 +126,7 @@ export async function addState(path, input) {
   const name = text(input.name, '状态');
   const pkg = text(input.package, '目标 App 包名');
   if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(pkg)) throw new Error('目标 App 包名无效');
-  if (!dataSources.includes(input.data_source)) throw new Error('数据来源须为 real、simulated 或 unknown');
+  if (!dataSources.includes(input.data_source)) throw new Error('数据来源须为 real、simulated、mixed 或 unknown');
   return update(path, doc => {
     if (doc.states.some(s => s.id === stateId)) throw new Error('状态编号已存在');
     doc.states.push({ id: stateId, feature, page, name, expected: { package: pkg, data_source: input.data_source }, capture: { state_id: stateId, build_match: 'unknown' }, captures: [], points: [] });
@@ -172,6 +176,7 @@ export async function linkCapture(path, input) {
       run_id: run, state_id: stateId, data_source: m.dataSource, screenshot: relative(ledgerDir, screenshot),
       collector_manifest: await realpath(manifestPath), manifest_sha256: hash, screenshot_sha256: m.steps.screenshot.sha256,
       capture_status: m.result || 'partial', consistency: m.consistency || 'not_verified', state_verified: false };
+    if (m.dataSource === 'mixed') state.capture.data_note = m.dataNote.trim();
     state.captures.push({ ...state.capture });
     for (const point of state.points) { point.runtime.run_id = ''; point.runtime.state_id = stateId; }
     return { screenshot, run_id: run, status: m.result === 'captured_state_unverified' ? 'captured_state_unverified' : 'partial', warning: '仅关联采集证据，页面状态与版本对应关系尚未验证，所有测点仍未检查。' };
@@ -183,7 +188,7 @@ export async function confirmState(path, input) {
     const state = findState(doc, stateId), cap = state.capture;
     if (!cap?.collector_manifest || digest(await regularFile(cap.collector_manifest)) !== cap.manifest_sha256) throw new Error('采集记录缺失或已被修改');
     const m = JSON.parse((await regularFile(cap.collector_manifest)).toString('utf8'));
-    verifyCaptureState(state, m);
+    verifyCaptureState(state, m, cap);
     if (await fileInCaptureDir(dirname(cap.collector_manifest), m.steps?.screenshot) !== await realpath(resolve(ledgerDir, cap.screenshot)) || m.steps.screenshot.sha256 !== cap.screenshot_sha256) throw new Error('关联截图已变化');
     cap.state_verified = true;
     cap.state_confirmation = { reason, at: new Date().toISOString(), mode: 'manual_assertion' };
@@ -213,7 +218,7 @@ export async function confirmBuild(path, input) {
 export async function attachEvidence(path, input) {
   const stateId = id(input.state_id, '状态编号');
   if (!['video', 'other'].includes(input.kind)) throw new Error('附加证据类型须为 video 或 other');
-  if (!dataSources.includes(input.data_source)) throw new Error('数据来源须为 real、simulated 或 unknown');
+  if (!dataSources.includes(input.data_source)) throw new Error('数据来源须为 real、simulated、mixed 或 unknown');
   const note = text(input.note, '证据说明'), original = resolve(text(input.file, '证据文件'));
   const bytes = await regularFile(original);
   if (!bytes.length) throw new Error('证据文件为空');
@@ -246,7 +251,7 @@ export async function recordPoint(path, input) {
       if (cap.build_match === 'verified' && (!cap.build_confirmation?.reason || digest(await regularFile(resolve(ledgerDir, cap.build_evidence))) !== cap.build_evidence_sha256)) throw new Error('人工版本确认或版本依据缺失、已改变');
       if (!cap?.collector_manifest || digest(await regularFile(cap.collector_manifest)) !== cap.manifest_sha256) throw new Error('采集记录缺失或已被修改');
       const m = JSON.parse((await regularFile(cap.collector_manifest)).toString('utf8'));
-      verifyCaptureState(state, m);
+      verifyCaptureState(state, m, cap);
       if (await fileInCaptureDir(dirname(cap.collector_manifest), m.steps?.screenshot) !== await realpath(resolve(ledgerDir, cap.screenshot)) || m.steps.screenshot.sha256 !== cap.screenshot_sha256) throw new Error('关联截图已变化');
       const checked = await checkCoverage(doc, resolve(path));
       const location = `状态 ${stateId} / ${pointId}`;
@@ -351,7 +356,7 @@ export async function ledgerStatus(path) {
       const raw = await regularFile(cap.collector_manifest);
       if (digest(raw) !== cap.manifest_sha256) throw new Error('采集记录已改变');
       const m = JSON.parse(raw.toString('utf8'));
-      verifyCaptureState(state, m);
+      verifyCaptureState(state, m, cap);
       const photo = await fileInCaptureDir(dirname(cap.collector_manifest), m.steps?.screenshot);
       if (photo !== await realpath(resolve(dirname(resolve(path)), cap.screenshot)) || m.steps.screenshot.sha256 !== cap.screenshot_sha256) throw new Error('截图关联信息不一致');
     } catch (e) { integrity.push({ where: `状态 ${state.id}`, message: `采集证据失效：${e.message}` }); }

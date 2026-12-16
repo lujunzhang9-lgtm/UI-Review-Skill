@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Read-only, device-scoped capture for a single Android screen. Evidence stays local.
+import { discoverAdb, localAdbEnv } from './adb-discovery.mjs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -7,14 +8,21 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
-const usage = `Usage: node scripts/collector-cli.mjs capture --adb PATH --server-port PORT --serial SERIAL --package PACKAGE --output NEW_DIRECTORY --page PAGE --state STATE --data-source real|simulated|unknown
+const usage = `Usage: node scripts/collector-cli.mjs discover [--adb PATH] [--server-port PORT] [--serial SERIAL]
+       node scripts/collector-cli.mjs capture [--adb PATH] [--server-port PORT] [--serial SERIAL] --package PACKAGE --output NEW_DIRECTORY --page PAGE --state STATE --data-source real|simulated|mixed|unknown [--data-note DESCRIPTION]
+Mixed data requires a short --data-note describing the sample groups without private details.
+Discover local ADB servers and check for one authorized USB phone without printing serial numbers.
+Use --server-port and --serial to select an explicit target. Default executable: adb on PATH.
 Capture a full Android screen and UI hierarchy locally; this does not measure or approve a UI.`;
 
 function parseArgs(args) {
   if (args.length === 1 && ['--help', '-h'].includes(args[0])) return null;
-  if (args.shift() !== 'capture') throw new Error('Expected capture command.');
-  const out = {};
-  const allowed = new Set(['adb', 'server-port', 'serial', 'package', 'output', 'page', 'state', 'data-source']);
+  const command = args.shift();
+  if (!['discover','capture'].includes(command)) throw new Error('Expected discover or capture command.');
+  const out = { command };
+  const required = command === 'capture' ? ['package', 'output', 'page', 'state', 'data-source'] : [];
+  const allowed = new Set(['adb', 'server-port', 'serial', ...required]);
+  if (command === 'capture') allowed.add('data-note');
   while (args.length) {
     const option = args.shift();
     if (!option?.startsWith('--') || !allowed.has(option.slice(2)) || !args.length || args[0].startsWith('--')) throw new Error('Invalid option or missing value.');
@@ -22,11 +30,18 @@ function parseArgs(args) {
     if (Object.hasOwn(out, key)) throw new Error(`Duplicate option: --${key}`);
     out[key] = args.shift();
   }
-  for (const key of allowed) if (!out[key]) throw new Error(`Missing required option: --${key}`);
-  if (!/^\d{1,5}$/.test(out['server-port']) || +out['server-port'] < 1 || +out['server-port'] > 65535) throw new Error('Invalid ADB server port.');
-  if (!/^[a-zA-Z0-9._:-]{1,160}$/.test(out.serial) || out.serial.startsWith('-')) throw new Error('Invalid device serial.');
+  for (const key of required) if (!out[key]) throw new Error(`Missing required option: --${key}`);
+  out.adb ??= 'adb';
+  if (!out.adb) throw new Error('Invalid ADB path.');
+  if (command === 'discover') return out;
   if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(out.package)) throw new Error('Invalid Android package.');
-  if (!['real', 'simulated', 'unknown'].includes(out['data-source'])) throw new Error('Invalid data source.');
+  if (!['real', 'simulated', 'mixed', 'unknown'].includes(out['data-source'])) throw new Error('Invalid data source.');
+  const note = out['data-note'];
+  if (out['data-source'] === 'mixed' && !note?.trim()) throw new Error('Mixed data requires --data-note describing real and simulated groups.');
+  if (note !== undefined) {
+    if (!note.trim() || note.length > 300 || /[\x00-\x1f]/.test(note)) throw new Error('Invalid data note (use 1-300 characters on a single line).');
+    out['data-note'] = note.trim();
+  }
   for (const key of ['page', 'state']) if (out[key].length > 160 || /[\x00-\x1f]/.test(out[key])) throw new Error(`Invalid ${key}.`);
   return out;
 }
@@ -80,12 +95,22 @@ async function main() {
   let options;
   try { options = parseArgs(process.argv.slice(2)); } catch (e) { console.error(`${e.message}\n${usage}`); process.exitCode = 1; return; }
   if (!options) { console.log(usage); return; }
+  let discovery;
+  try { discovery = await discoverAdb(options); }
+  catch (e) { console.error(e.message); process.exitCode = 1; return; }
+  if (options.command === 'discover' || !discovery.target) {
+    console.log(JSON.stringify(discovery.summary, null, 2));
+    if (!discovery.target) process.exitCode = 2;
+    return;
+  }
+  const { port, serial } = discovery.target;
   const output = resolve(options.output);
   // A newly created private directory avoids overwriting previous evidence.
   try { await mkdir(output, { mode: 0o700 }); } catch (e) { console.error(`Cannot create new output directory (${e.code || 'error'}).`); process.exitCode = 1; return; }
   const manifest = { schemaVersion: 1, startedAt: now(), finishedAt: null, source: 'android-adb', page: options.page, state: options.state, dataSource: options['data-source'], package: options.package, steps: {}, consistency: 'not_verified', coverage: 'not_checked', notes: ['Evidence is private local data; a screenshot alone does not verify a UI state or pass a check.', 'UI hierarchy may contain visible private text.'] };
+  if (options['data-note']) manifest.dataNote = options['data-note'];
   const command = async (...args) => {
-    const r = await execute(options.adb, ['-P', options['server-port'], '-s', options.serial, ...args], { encoding: 'buffer', maxBuffer: 40 * 1024 * 1024, timeout: 20000, windowsHide: true });
+    const r = await execute(options.adb, ['-P', port, '-s', serial, ...args], { env: localAdbEnv(), encoding: 'buffer', maxBuffer: 40 * 1024 * 1024, timeout: 20000, windowsHide: true });
     return r.stdout;
   };
   const step = async (name, action) => {
