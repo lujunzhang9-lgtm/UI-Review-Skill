@@ -26,7 +26,9 @@ async function fixture(t, source = 'mixed', dataNote = note) {
   await addState(path, { id: 'S1', feature: 'List', page: 'Cards', name: 'Default', package: app, data_source: source });
   await writeFile(file('screen.png'), image);
   await writeFile(file('build.txt'), 'test fixture build');
-  await json('tree.json', { id: '1:1', type: 'FRAME', children: [{ id: '1:2', type: 'RECTANGLE' }] });
+  const bounds = { x: 0, y: 0, width: 1, height: 1 };
+  await json('tree.json', { id: '1:1', type: 'FRAME', ...bounds, coordinateSpace: 'parent',
+    children: [{ id: '1:2', type: 'RECTANGLE', ...bounds }] });
   await json('manifest.json', {
     schemaVersion: 1, package: app, source: 'android-adb', page: 'Cards', state: 'Default',
     coverage: 'not_checked', dataSource: source, ...(source === 'mixed' && { dataNote }),
@@ -55,10 +57,21 @@ test('mixed visual evidence supports per-point sources through final review', as
   await json('brief.json', { scope: 'Synthetic list' });
   await confirmInventory(path, { reviewer: 'Demo', scope: 'List', reason: 'Only one state',
     design_key: 'Example', design_evidence: 'tree.json', requirements_status: 'provided', requirements_evidence: 'brief.json' });
-  await json('first.json', { top: 'Top', body: 'Body', bottom: 'Bottom', findings: [] });
-  await json('reverse.json', { top: 'Header', body: 'Content', bottom: 'Footer', findings: [], blind: true });
+  const alignment = { left: 'One card starts at the left', right: 'No right inset',
+    centerY: 'Single rectangle centered', margins: 'Uniform outer frame' };
+  await json('first.json', { top: 'Top', body: 'Body', bottom: 'Bottom', findings: [], alignment,
+    reviewer: 'screen', blind: true, focus: {
+      edges: { reviewer: 'edges', blind: true, observation: 'The card fills the frame', findings: [] },
+      details: { reviewer: 'details', blind: true, observation: 'Solid fill without an overlay', findings: [] }
+    } });
+  await json('reverse.json', { top: 'Header', body: 'Content', bottom: 'Footer', findings: [],
+    alignment: { left: 'Back to the frame origin', right: 'Ends at the pixel boundary',
+      centerY: 'No adjacent elements to compare', margins: 'No padding around the square' },
+    reviewer: 'reverse', blind: true });
   await json('diff.json', { mode: 'grid', scanned: 128, candidates: [], designSha256: hash, runtimeSha256: hash });
   const map = await planReview(path, { ...state, design: 'screen.png', tree: 'tree.json', first: 'first.json', diff: 'diff.json', node: '1:1' });
+  Object.assign(map.inventory, { expected: ['card'], observed: ['card'] });
+  map.scenarios.scope.basis = 'A static rectangle has no interactive controls';
   for (const [i, check] of map.checks.entries()) {
     check.point = 'P' + i;
     if ('presence' in check) check.presence = 'matched';
