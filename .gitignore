@@ -26,3 +26,9 @@
 !/scripts/ledger.mjs
 !/scripts/review.mjs
 !/scripts/visual-diff-cli.mjs
+!/scripts/adb-discovery.mjs
+!/tests/
+/tests/*
+!/tests/adb-discovery.test.mjs
+!/tests/mixed-source.test.mjs
+!/tests/collector-input.test.mjs

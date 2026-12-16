@@ -24,10 +24,14 @@ The detailed instructions and some command output are in Chinese. Local tools us
 
 1. Install Node.js and [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) on the computer running Codex. Install the target build on your test phone.
 2. Enable Developer options by tapping **Build number** seven times, then turn on **USB debugging**. Connect the unlocked phone with a **data-capable USB cable** and approve the prompt only for a trusted computer.
-3. Ask Codex to check the ADB connection without showing the serial number, or run `adb devices -l` privately. Look for `device`. If you see `unauthorized`, approve the prompt on the phone. If the list is empty, try another data cable or port and check the USB driver.
+3. In the skill directory run `node scripts/collector-cli.mjs discover`. It reports readiness without printing device IDs. On macOS and Linux it can find local ADB processes on non-default ports. Use `--server-port PORT` to select a known local server if discovery is unavailable. When multiple devices are present, confirm the target locally with `--serial SERIAL` or disconnect the others. If you see `unauthorized`, approve the prompt on the phone. If the list is empty, try another data cable or port and check the USB driver.
 4. Open the target screen, dismiss notifications and keep the phone unlocked. Use the prompt below. The collector reads only the current Android screen. Navigation needs a person or a separate authorized tool. iOS requires a different setup.
 
 > $ui-review-skill Check the foreground app and build, capture this Android screen and layout over USB, and compare them with my Figma frame. Tell me what differs, how to fix it and what still needs evidence. Keep results local and wait for my “next” before moving on.
+
+### Mixed test data
+
+A screen may contain both real and simulated rows. Use `--data-source mixed --data-note "First row is simulated, remaining rows are real"` for capture and `--data-source mixed` when registering the state. Describe sample groups without personal information. Record each visual check with `runtime.data_source` set to `real`, `simulated` or `mixed`. An unknown source stays unverified. Check live services separately on a fully real screen.
 
 ## 安装到 Codex
 
@@ -55,7 +59,15 @@ The detailed instructions and some command output are in Chinese. Local tools us
 
 > $ui-review-skill 请先检查这台电脑能否使用 Node.js 和 ADB，再确认 USB 连接的安卓真机是否已授权。只告诉我连接状态，不显示设备序列号，先不要截图。
 
-也可以在终端执行 `adb devices -l`。如果没有把 ADB 加到环境变量，先在解压后的 `platform-tools` 目录打开终端，macOS 或 Linux 运行 `./adb devices -l`，Windows PowerShell 运行 `.\adb.exe devices -l`。输出中会有设备标识，不要公开整段输出。
+也可以在解压后的 Skill 目录执行下面的命令。它只检查连接，不截屏，不显示设备序列号。
+
+```sh
+node scripts/collector-cli.mjs discover
+```
+
+看到 `"ready": true` 就可以继续。macOS 和 Linux 能读取本机 ADB 进程时，会检查已启动的本地服务，默认端口没有设备也能找到另一端口的手机。其他环境可使用本机的 ADB 配置，或用 `--server-port 端口号` 指定已知端口。若有多台设备，先确认本次用哪台，再在本机指定 `--serial 设备编号`。不要把编号贴到对话或公开问题中。
+
+手动排查时可在本机执行 `adb devices -l`。如果没有把 ADB 加到环境变量，先在解压后的 `platform-tools` 目录打开终端，macOS 或 Linux 运行 `./adb devices -l`，Windows PowerShell 运行 `.\adb.exe devices -l`。输出中会有设备标识，不要公开整段输出。
 
 | 看到的结果 | 下一步 |
 | --- | --- |
@@ -80,9 +92,17 @@ $ui-review-skill
 当前页完成后停下，等我说“下一条”再继续。
 ```
 
-- 内置采集器只读取当前页。切换页面由你在手机上操作，或由另行授权且可用的操作工具完成。每次切换后重新采集，真实数据和模拟数据分开记录。
+- 内置采集器只读取当前页。切换页面由你在手机上操作，或由另行授权且可用的操作工具完成。每次切换后重新采集。页面同时含真实和模拟内容时，按下方方法登记。
 - 采集器会核对锁屏与前台应用。无法确认时会停止对应采集。布局树有时只提供外层控件，缺少图标资源框或文字行框时，不会用可见轮廓猜间距。
 - 需要团队协作时，确认截图已脱敏，再指定飞书表格、工作表和可写范围。结束后拔掉数据线，不再调试时关闭 USB 调试，必要时在手机上撤销电脑授权。
+
+### 4. 同一屏既有真实内容又有测试数据
+
+告诉 Codex 哪些条目是模拟的即可。例如这样描述。
+
+> 第一张卡片是我造的长标题数据，其余卡片来自网站。请按混合数据走查，检查每张卡片的标题与副标题间距，只验证界面。
+
+采集时选择 `mixed` 并简述哪些内容是模拟的。逐项保留来源后，界面差异可以正常登记。真实接口、同步和下载结果要单独在真实数据下验证。无法辨认来源时保留为 `unknown`，不猜测。具体命令见[采集与登记示例](references/local-collector.md#连接和混合数据示例)。
 
 ## 怎么触发
 
