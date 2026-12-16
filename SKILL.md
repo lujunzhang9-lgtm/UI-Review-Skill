@@ -1,6 +1,6 @@
 ---
 name: ui-review-skill
-description: 用于 UI 走查、对照 Figma 检查设计还原度、页面状态查漏、按走查表逐条复验和整理飞书走查表。Review a UI against Figma, check design fidelity, find missed UI states, or recheck reported UI issues. 对照 Android、iOS 或 H5 实际运行页面。先看完整画面，再核对图层、属性和布局，独立反查后按需交付带圈注的飞书表格。也适用于走查表修正和文案长度检查，不默认修改业务代码。
+description: 用于 UI 走查、对照 Figma 检查设计还原度、页面状态查漏、按走查表逐条复验，以及新建飞书走查表、写入截图和回读校验。Review a UI against Figma, check design fidelity, find missed UI states, recheck reported UI issues, or create and verify a Feishu or Lark review spreadsheet. 对照 Android、iOS 或 H5 实际运行页面。先看完整画面，再核对图层、属性和布局，独立反查后按需交付带圈注的飞书表格。也适用于走查表修正和文案长度检查，不默认修改业务代码。
 ---
 
 # UI 走查
@@ -15,7 +15,7 @@ description: 用于 UI 走查、对照 Figma 检查设计还原度、页面状�
 
 ## 程序、AI 与协同边界
 
-本 Skill 内置 Android 当前页只读采集、设计证据导入、原图差异提示、图层及关系清单、逐状态五轮对账和飞书只读回查；使用方法见 [本机采集与覆盖检查](references/local-collector.md)。本地脚本不自行切换页面、不直接连接 Figma、不自动判缺陷或写入飞书。每轮核实可用条件，实际未执行的步骤标未完成。
+本 Skill 内置 Android 当前页只读采集、设计证据导入、原图差异提示、图层及关系清单、逐状态五轮对账和[飞书交付](references/feishu-delivery.md)。[本机采集与覆盖检查](references/local-collector.md)只整理证据，不自动判缺陷或上传。只有明确要求新建表格时才执行独立建表命令。每轮核实可用条件，实际未执行的步骤标未完成。
 
 ### 真机连接与数据来源
 
@@ -162,7 +162,11 @@ description: 用于 UI 走查、对照 Figma 检查设计还原度、页面状�
 
 ## 飞书表格模板
 
-优先使用用户授权的模板。未指定模板时按以下八列整理本地交付稿。仅在用户指定并授权目标后写入飞书。
+优先使用用户授权的模板。未指定模板时按以下八列整理本地交付稿。按用户要求区分三种操作。
+
+- **本地预览**。对照本轮已核实的逐测点结论、待确认原因和脱敏对比图，由助手按[交付清单](references/feishu-delivery.md)生成私有 JSON，运行 `plan`。先核对编号、分类、图文对应和授权范围。不要求用户手填 JSON。
+- **新建独立表并交付**。先读[飞书 CLI 安装与授权](references/feishu-setup.md)，用 `doctor` 核对环境。明确要求新建且适用默认八列模板时运行 `create --confirm-new`，按功能和用户要求分工作表，自动写入和回读。只读复核用 `verify`。命令失败先看回执，不重复建表。最后按下方完成标准打开网页核查，给出准确的分页链接与未完成项。
+- **已有表**。只读检查使用 `feishu-readback-cli.mjs`。原表修正或复验更新须明确目标分页、行列和授权，使用可编辑原表的工具只改指定范围，保留开发进度并回读。不能用新建命令替代原表更新。
 
 模板只用于版式，不复制其中不属于本轮范围的问题。默认八列顺序：
 

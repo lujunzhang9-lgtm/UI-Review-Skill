@@ -4,7 +4,7 @@ Compare Figma designs with real screens on Android, iOS and the web. Check visua
 
 用 USB 数据线连接安卓真机，直接对照 Figma 设计稿检查外观、布局和交互。也提供 iOS 和网页走查流程，修复后可按原问题逐条复验。结果可以保存在本地，也可以交付到已授权的飞书表格。
 
-[安装](#安装到-codex) · [USB 连接安卓真机](#用-usb-数据线连接安卓真机) · [触发词](#怎么触发) · [使用示例](#常用指令) · [English quick start](#english-quick-start)
+[安装](#安装到-codex) · [USB 连接安卓真机](#用-usb-数据线连接安卓真机) · [飞书安装与授权](references/feishu-setup.md) · [自动建表与核验](references/feishu-delivery.md) · [触发词](#怎么触发) · [使用示例](#常用指令) · [English quick start](#english-quick-start)
 
 ## English quick start
 
@@ -18,7 +18,7 @@ To invoke it directly, start a message with `$ui-review-skill`. You can also ask
 
 The five passes cover the full screen, missing or extra layers, visual properties, layout measurements and an independent second look. The scripts help collect and cross-check evidence. A reviewer still needs to judge the findings.
 
-The detailed instructions and some command output are in Chinese. Local tools use Node.js. Android capture also requires ADB and a foreground test app on an unlocked device. The Feishu readback tool requires a signed-in lark-cli and only reads the specified sheet. Keep screenshots, design exports, identifiers and credentials out of public repositories and issues.
+The detailed instructions and some command output are in Chinese. Local tools use Node.js. Android capture also requires ADB and a foreground test app on an unlocked device. For Feishu or Lark, [install and authorize the official CLI](references/feishu-setup.md#english-quick-start). Ask “Create a new private review workbook, embed the comparison images and verify the result. Leave existing sheets untouched.” The [delivery command](references/feishu-delivery.md#english-quick-start) previews locally and creates a separate spreadsheet only on explicit request. It downloads each image to check its contents against the source. Existing workbooks have a separate read-only checker. Keep screenshots, design exports, identifiers and credentials out of public repositories and issues.
 
 ### Review a real Android phone over USB
 
@@ -145,9 +145,21 @@ $ui-review-skill
 
 > 用 $ui-review-skill 按原表顺序复验。先核实运行版本，使用源码时重新获取目标分支。一次只打开一个问题对应的页面，我确认后再继续，不自动改表。
 
-**交付飞书**
+## 把走查结果交付到飞书
 
-> 用 $ui-review-skill 把确认的问题更新到我指定的飞书表格。保留开发填写的负责人和备注，写完回读图片和状态。无法确认的情况单独写明缺少的依据。
+**第一次使用**，先看[飞书 CLI 安装、登录与授权](references/feishu-setup.md)。每位同事用自己的飞书账号在电脑上授权。只做本地走查可以跳过。
+
+**需要一份新表时**，直接告诉 Codex
+
+> 用 $ui-review-skill 把这轮结果写入新建的飞书测试表，按功能分工作表，待确认项单独放。插入已脱敏的设计稿和真机对比图，回读校验后给我链接。保留原表。
+
+Codex 会整理本轮清单，预检后新建八列表格，填入说明、设计链接、单元格图片和原生彩色状态标签。待确认项的修复状态留空。写完逐行核对，再下载每张图与本地原图比对。最后打开网页检查可读性。
+
+**只想先看看**，可以说“先在本地预览飞书走查表，不要上传”。已有交付回执时，可以说“只复核刚才新建的表，别再建一份”。
+
+**复查原表时**，给出已有表格、分页和允许操作的范围。独立建表命令不接受旧表地址。只读检查可直接使用回查工具。修改原表需通过另行授权的编辑操作保留开发进度、修复人和备注。
+
+[查看清单示例、执行命令及失败处理](references/feishu-delivery.md)
 
 ## 每个页面状态怎么查
 
@@ -171,7 +183,7 @@ $ui-review-skill
 | 设计证据与图层清单 | 授权读取的 Figma 节点数据。导入工具读取本地文件。 |
 | 原图差异提示 | 两张同状态的非交错 8 位 RGB 或 RGBA PNG。 |
 | 五轮记录与覆盖检查 | 本地清单和对应的证据文件。 |
-| 飞书回查 | 自行配置并登录支持表格读取的 lark-cli。回查命令只读，写表需另有获授权的工具。 |
+| 飞书交付 | [配置官方 lark-cli](references/feishu-setup.md) 后，可新建表格、写入、下载比对图片和回读。已有表可单独只读检查。 |
 | iOS 与 H5 | 分别准备适用的运行设备和调试工具，内置 Android 采集器不适用。 |
 
 在本目录运行以下命令可以查看用法，无需连接设备或登录服务。
@@ -180,6 +192,7 @@ $ui-review-skill
 node scripts/collector-cli.mjs --help
 node scripts/ledger-cli.mjs --help
 node scripts/visual-diff-cli.mjs --help
+node scripts/feishu-delivery-cli.mjs --help
 ```
 
 ## 保护走查资料
@@ -187,6 +200,6 @@ node scripts/visual-diff-cli.mjs --help
 - 优先使用测试账号和模拟样本。采集前检查通知、键盘和系统浮层，截图可能包含其他应用的信息。
 - 把截图、界面层级、设计响应、设备信息和清单保存在仓库外的私有目录。命令输出也可能包含文件路径和页面信息。不要将这些内容提交到公开仓库或公开讨论。
 - 使用已授权的外部工具登录。不要把密码、访问令牌或私钥写进提示词或配置文件。飞书回查的 `--token` 参数指表格文档标识，只在本机使用。
-- 交付前检查接收范围、文件内容和链接可见性。没有明确的目标表格时，先按八列模板整理本地结果。
+- 交付前检查接收范围、文件内容和链接可见性。只有用户指定了目标或明确要求新建表格时才写入。交付清单和回执放在仓库外。
 
 [主流程与交付格式](SKILL.md) · [五轮检查](references/five-pass-review.md) · [测量与防遗漏清单](references/point-by-point-review.md) · [本机采集和命令说明](references/local-collector.md)

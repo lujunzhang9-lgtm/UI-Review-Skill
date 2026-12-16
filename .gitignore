@@ -32,3 +32,8 @@
 !/tests/adb-discovery.test.mjs
 !/tests/mixed-source.test.mjs
 !/tests/collector-input.test.mjs
+!/scripts/feishu-delivery.mjs
+!/scripts/feishu-delivery-cli.mjs
+!/references/feishu-setup.md
+!/references/feishu-delivery.md
+!/tests/feishu-delivery.test.mjs
