@@ -1,6 +1,6 @@
 // Only inspect values that the read-only Lark CLI actually returned.
 const HEADERS = ['时间', '页面位置', '截图', '修改说明', '开发设计修复状态', '修复人', '开发备注', '设计稿链接'];
-const STATUS = new Map([
+export const STATUS = new Map([
   ['Dev-已修复-待设计验收', '#BACFFD'], ['Dev-未开始修复', '#FCB1D9'],
   ['Dev-暂不修复（见备注）', '#FAD455'], ['UI-页面还需调整', '#F64A45'],
   ['UI-验收通过', '#8EE086']
@@ -78,9 +78,12 @@ export function inspectFeishuReadback(headerResponse, bodyResponse, bodyRange) {
     }
     const statusValue = content(status);
     if (!pending && !withdrawn && !statusValue) add(row,'status_missing','确认问题没有填写修复状态。');
+    if (pending && statusValue) add(row,'pending_status','待确认项已有修复状态，请核对实际进度，勿自动改写。');
     if (statusValue && !STATUS.has(statusValue)) add(row,'status_unknown','状态值不在预期选项中，请核对当前模板。');
     const link = content(design);
     if (!pending && !withdrawn && !/^https:\/\/www\.figma\.com\/(design|file)\//i.test(link)) add(row,'design_link_missing','确认问题的设计稿链接缺失或不是可识别的 Figma 链接。');
+    const hrefs = design?.rich_text?.filter(x => x?.type === 'link') ?? [];
+    if (hrefs.length && (hrefs.length !== 1 || hrefs[0].link !== link)) add(row,'design_link_mismatch','设计链接显示值和实际目标不一致。');
     rows.push({ row, classification: withdrawn ? '已撤回（按文字提示）' : pending ? '待确认（按文字提示）' : '待人工分类', screenshot_metadata: Boolean(images.length), status_present: Boolean(statusValue), owner_present: ownerPresent, developer_note_present: notePresent, design_link_present: Boolean(link) });
   });
   if (!counts.nonempty_rows) add(null,'no_rows','范围内没有读取到问题或待确认记录。');
