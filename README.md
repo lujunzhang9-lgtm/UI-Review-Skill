@@ -20,6 +20,12 @@ The five passes cover the full screen, missing or extra layers, visual propertie
 
 The detailed instructions and some command output are in Chinese. Local tools use Node.js. Android capture also requires ADB and a foreground test app on an unlocked device. For Feishu or Lark, [install and authorize the official CLI](references/feishu-setup.md#english-quick-start). Ask “Create a new private review workbook, embed the comparison images and verify the result. Leave existing sheets untouched.” The [delivery command](references/feishu-delivery.md#english-quick-start) previews locally and creates a separate spreadsheet only on explicit request. It downloads each image to check its contents against the source. Existing workbooks have a separate read-only checker. Keep screenshots, design exports, identifiers and credentials out of public repositories and issues.
 
+### What changes when the data changes?
+
+The reviewer checks the full screen, alignment and small details independently before consulting the automated suggestions. A fourth reviewer checks the original images in reverse order. A changed product name can be expected, but a clipped price, a missing badge or a shifted button still needs investigation. The tools keep each candidate and record the evidence for its outcome.
+
+For a fresh review, keep your old evidence and start a new state. The updated workflow requires [four independent observations](references/content-review.md#四份独立目视记录) and a record of applicable interactions. The Android pairing tool uses the local layout XML. It never uploads screenshots. Run `node --test tests/*.test.mjs` to check the tools offline.
+
 ### Review a real Android phone over USB
 
 1. Install Node.js and [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) on the computer running Codex. Install the target build on your test phone.
@@ -173,6 +179,23 @@ Codex 会整理本轮清单，预检后新建八列表格，填入说明、设�
 
 例如检查图标与文字的间距，先定位完整图标资源框与文字布局框，再核对两条边。只有截图时可以记录外观疑点，不能把图形轮廓间的空白当成开发设置。程序提示只辅助定位，仍需人工结合设计和运行证据作出判断。
 
+### 内容变了，哪些地方还要查？
+
+商品名称、头像、时间和价格都可能随数据变化。先按当前设计选择检查项，再核对变化有没有影响界面。比如商品名变长后，要检查标题有没有挤掉价格，按钮是否仍然对齐，文字截断是否符合设计。
+
+| 要查什么 | 怎么核对 |
+| --- | --- |
+| 元素与内容 | 结合设计图层和 Android 实际布局建议配对。重名、缺失或用途不明的元素留给审阅者核实。 |
+| 整页对齐 | 沿左右边线检查导航、列表和底栏，再看同排元素的中心。图标按资源框测量，点击区单独核实。 |
+| 操作过程 | 只检查当前页面涉及的状态。例如切换标签前后的位置、进度反馈、滚动时底栏是否挡住内容。 |
+| 独立复核 | 整屏、对齐和细节分别看无标注原图，最后独立反查。缺少独立记录或证据的项目保留为未测。 |
+
+可以直接这样说
+
+> 用 $ui-review-skill 对照这张 Figma 和安卓真机检查商品列表。商品名称和配图可以变化，重点看长标题、价格格式、角标、首尾边距和底部按钮。每个问题说清哪里错了、怎么改，没测到的单列。
+
+升级后请保留旧清单和原图。新一轮检查另建状态，按[四份独立目视记录](references/content-review.md#四份独立目视记录)准备输入。旧记录缺少的观察需要重新核实。详见[内容核对、模拟数据和案例回归](references/content-review.md)及[布局与操作过程](references/local-collector.md#子元素与操作过程)。
+
 ## 环境与工具
 
 规则适用于 Android、iOS 和 H5。内置命令行工具使用 Node.js 内置模块，可先用 Node.js 20 运行下列帮助命令，无需安装 npm 包。各项外部能力按任务准备。
@@ -192,8 +215,14 @@ Codex 会整理本轮清单，预检后新建八列表格，填入说明、设�
 node scripts/collector-cli.mjs --help
 node scripts/ledger-cli.mjs --help
 node scripts/visual-diff-cli.mjs --help
+node scripts/content-cli.mjs --help
+node scripts/scenario-cli.mjs --help
+node scripts/sample-data-cli.mjs --help
+node scripts/benchmark-cli.mjs --help
 node scripts/feishu-delivery-cli.mjs --help
 ```
+
+在仓库根目录执行 `node --test tests/*.test.mjs` 可运行离线测试。[案例库](references/benchmark-cases.json)提供 14 类元素的 30 对异常与正常对照判据。真实画面、运行记录和盲测结果需按各自项目另行准备。
 
 ## 保护走查资料
 
